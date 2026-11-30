@@ -1,8 +1,8 @@
 package net.petemc.vikingarmorweapons.client.model;
 
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -12,39 +12,60 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Client-only: the baked Viking armor parts, grouped per armor slot under the humanoid part names
- * (head, body, left_arm, right_arm, left_leg, right_leg). Created once per ArmorRenderer (Fabric ArmorRenderer.Factory).
+ * Client-only: the baked Viking armor parts, grouped per armor slot. Every slot has a root with all parts a
+ * HumanoidModel needs (head with hat, body, arms, legs); the Viking parts of the slot hang as child "viking" under
+ * the matching part. Created once per ArmorRenderer (Fabric ArmorRenderer.Factory).
  */
 public final class VikingArmorModels {
+    /** Name of the Viking part below the humanoid part it belongs to. */
+    private static final String VIKING = "viking";
+    private static final String[] HUMANOID_PARTS = {"head", "body", "right_arm", "left_arm", "right_leg", "left_leg"};
+
     private final Map<EquipmentSlot, ModelPart> roots = new EnumMap<>(EquipmentSlot.class);
 
     public VikingArmorModels(EntityRendererProvider.Context context) {
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             // Every slot bakes its own copy, so no ModelPart is ever shared between two slots
             VikingArmorModel viking = new VikingArmorModel(context.bakeLayer(VikingArmorModel.LAYER_LOCATION));
-            Map<String, ModelPart> parts = new LinkedHashMap<>();
+            Map<String, ModelPart> pieces = new HashMap<>();
             switch (slot) {
-                case HEAD -> parts.put("head", viking.helmet);
+                case HEAD -> pieces.put("head", viking.helmet);
                 case CHEST -> {
-                    parts.put("body", viking.chestplate);
-                    parts.put("left_arm", viking.left_arm);
-                    parts.put("right_arm", viking.right_arm);
+                    pieces.put("body", viking.chestplate);
+                    pieces.put("left_arm", viking.left_arm);
+                    pieces.put("right_arm", viking.right_arm);
                 }
                 case LEGS -> {
-                    parts.put("left_leg", viking.legginsleft);
-                    parts.put("right_leg", viking.legginsright);
+                    pieces.put("left_leg", viking.legginsleft);
+                    pieces.put("right_leg", viking.legginsright);
                 }
                 case FEET -> {
-                    parts.put("left_leg", viking.left_leg);
-                    parts.put("right_leg", viking.right_leg);
+                    pieces.put("left_leg", viking.left_leg);
+                    pieces.put("right_leg", viking.right_leg);
                 }
                 default -> {
                 }
+            }
+            Map<String, ModelPart> parts = new LinkedHashMap<>();
+            for (String name : HUMANOID_PARTS) {
+                Map<String, ModelPart> children = new LinkedHashMap<>();
+                if (name.equals("head")) {
+                    children.put("hat", new ModelPart(Collections.emptyList(), Collections.emptyMap()));
+                }
+                ModelPart piece = pieces.get(name);
+                if (piece != null) {
+                    // The humanoid part carries the pose, the Viking part sits at its pivot
+                    piece.setInitialPose(PartPose.ZERO);
+                    piece.resetPose();
+                    children.put(VIKING, piece);
+                }
+                parts.put(name, new ModelPart(Collections.emptyList(), children));
             }
             this.roots.put(slot, new ModelPart(Collections.emptyList(), parts));
         }
@@ -58,7 +79,11 @@ public final class VikingArmorModels {
         return new Piece(this.roots.get(slot), wearer, babyProportions);
     }
 
-    public static final class Piece extends Model<HumanoidRenderState> {
+    /**
+     * A HumanoidModel, so that mods which pose humanoid armor models after setupAnim (e.g. Entity Model Features
+     * with animated resource packs) move the Viking armor along with the animated wearer.
+     */
+    public static final class Piece extends HumanoidModel<HumanoidRenderState> {
         private static final Function<Identifier, RenderType> RENDER_TYPE = RenderTypes::armorCutoutNoCull;
 
         private final HumanoidModel<HumanoidRenderState> wearer;
@@ -74,25 +99,22 @@ public final class VikingArmorModels {
         public void setupAnim(HumanoidRenderState state) {
             this.resetPose();
             this.wearer.setupAnim(state);
-            copy(this.wearer.head, "head", 0.75F, 0.75F, 0.75F, 0.0F);
+            copy(this.wearer.head, this.head, 0.75F, 0.75F, 0.75F, 0.0F);
             // Baby body pivot is in the middle of the body, the adult one (and the Viking chestplate) at the top
-            copy(this.wearer.body, "body", 0.5F, 5.0F / 12.0F, 0.5F, -2.5F);
-            copy(this.wearer.leftArm, "left_arm", 0.5F, 5.0F / 12.0F, 0.5F, 0.0F);
-            copy(this.wearer.rightArm, "right_arm", 0.5F, 5.0F / 12.0F, 0.5F, 0.0F);
-            copy(this.wearer.leftLeg, "left_leg", 0.5F, 4.0F / 12.0F, 0.5F, 0.0F);
-            copy(this.wearer.rightLeg, "right_leg", 0.5F, 4.0F / 12.0F, 0.5F, 0.0F);
+            copy(this.wearer.body, this.body, 0.5F, 5.0F / 12.0F, 0.5F, -2.5F);
+            copy(this.wearer.leftArm, this.leftArm, 0.5F, 5.0F / 12.0F, 0.5F, 0.0F);
+            copy(this.wearer.rightArm, this.rightArm, 0.5F, 5.0F / 12.0F, 0.5F, 0.0F);
+            copy(this.wearer.leftLeg, this.leftLeg, 0.5F, 4.0F / 12.0F, 0.5F, 0.0F);
+            copy(this.wearer.rightLeg, this.rightLeg, 0.5F, 4.0F / 12.0F, 0.5F, 0.0F);
         }
 
         /**
          * Copies the pose of the wearer's part. Since 26.1 baby humanoids (zombie, husk, drowned, ...) have their own
          * smaller model with different proportions (head 6 instead of 8 pixels, body 4x5 instead of 8x12, ...), so the
-         * adult-sized Viking parts are scaled per body part to fit (baby scale factors and body offset).
+         * adult-sized Viking part is scaled to fit (baby scale factors and body offset). The baby adjustment goes on the
+         * Viking part, not on the humanoid part, so it stays when another mod replaces the pose of the humanoid part.
          */
-        private void copy(ModelPart from, String name, float babyX, float babyY, float babyZ, float babyOffsetY) {
-            if (!this.root.hasChild(name)) {
-                return;
-            }
-            ModelPart to = this.root.getChild(name);
+        private void copy(ModelPart from, ModelPart to, float babyX, float babyY, float babyZ, float babyOffsetY) {
             to.x = from.x;
             to.y = from.y;
             to.z = from.z;
@@ -103,11 +125,12 @@ public final class VikingArmorModels {
             to.yScale = from.yScale;
             to.zScale = from.zScale;
             to.visible = from.visible;
-            if (this.babyProportions) {
-                to.xScale *= babyX;
-                to.yScale *= babyY;
-                to.zScale *= babyZ;
-                to.y += babyOffsetY;
+            if (this.babyProportions && to.hasChild(VIKING)) {
+                ModelPart viking = to.getChild(VIKING);
+                viking.xScale = babyX;
+                viking.yScale = babyY;
+                viking.zScale = babyZ;
+                viking.y = babyOffsetY;
             }
         }
     }
