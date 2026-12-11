@@ -1,6 +1,11 @@
 Viking Armor and Weapons Changelog
 ==================================
 
+1.1.1-Fabric-mc26.4
+-------------------
+New
+ - Now available for Minecraft 26.4, with the same features as 1.1.1 for 26.3.
+
 1.1.1-Fabric-mc26.3
 -------------------
 Fixes
