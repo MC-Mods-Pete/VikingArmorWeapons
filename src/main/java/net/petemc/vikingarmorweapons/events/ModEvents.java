@@ -7,18 +7,11 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.petemc.vikingarmorweapons.VikingArmorWeapons;
 import net.petemc.vikingarmorweapons.client.VikingArmorClientExtensions;
-import net.petemc.vikingarmorweapons.client.renderer.ThrowableAxeRenderer;
-import net.petemc.vikingarmorweapons.entity.ModEntities;
 import net.petemc.vikingarmorweapons.items.ModItems;
 
-/** Client mod-bus events. The flat inventory icons need no code: the item model definitions (assets/.../items/*.json) pick the "_gui" model. */
+/** Client mod-bus events (the entity renderer is registered in VikingArmorWeaponsClient). The flat inventory icons need no code: the item model definitions (assets/.../items/*.json) pick the "_gui" model. */
 @EventBusSubscriber(modid = VikingArmorWeapons.MOD_ID, value = Dist.CLIENT)
 public class ModEvents {
-    @SubscribeEvent
-    public static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(ModEntities.THROWABLE_AXE.get(), ThrowableAxeRenderer::new);
-    }
-
     // Fired on every resource reload after the model layers were baked
     @SubscribeEvent
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
